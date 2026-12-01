@@ -142,6 +142,7 @@
             <argument name="attributeBlacklist" xsi:type="array">
                 <!-- Add your own attributes if needed-->
                 <item name="category_ids" xsi:type="string">category_ids</item>
+                <item name="media_gallery" xsi:type="string">media_gallery</item>
             </argument>
         </arguments>
     </type>

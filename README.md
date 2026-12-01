@@ -64,7 +64,7 @@ The feed only contains products that are visible under your catalog configuratio
 Child data is aggregated onto the "parent" product. 
 The reason for this is that when a user searches for a t-shirt with size M then the configurable must show up in the results, therefor the configurable should be exported with all sizes available among its children. 
 
-The feed contains only attributes which have bearing on search or navigation, check ``src/Model/ProductAttributes.php:45`` to see the criteria an attribute must meet in order to be exported.
+The feed contains only attributes which have bearing on search or navigation, see the "Attribute export" settings below and ``src/Model/ProductAttributes.php`` for the criteria an attribute must meet in order to be exported.
 
 The feed prices are exported in the default configured currency of the store (from v5.1.0 forward). If an exchange rate is available the prices for that currency are calculated. If no exchange rate is available, the original prices are used.
 
@@ -143,3 +143,13 @@ If you do this then exclude the visibility attribute from child products (see "E
 ## Contributors 
 If you want to create a pull request as a contributor, use the guidelines of semantic-release. semantic-release automates the whole package release workflow including: determining the next version number, generating the release notes, and publishing the package.
 By adhering to the commit message format, a release is automatically created with the commit messages as release notes. Follow the guidelines as described in: https://github.com/semantic-release/semantic-release?tab=readme-ov-file#commit-message-format.
+
+## Attribute export
+Settings under Stores -> Configuration -> Catalog -> Tweakwise -> Attribute export (default scope only):
+
+- **Attribute selection mode**: *Automatic* (default) exports attributes used for listing, filtering, search or sorting. *Only selected attributes* exports only the attributes selected under "Always export", plus the fixed product fields (name, price, categories, etc.).
+- **Always export**: attributes that are always exported, even if they are not filterable or searchable.
+- **Never export**: attributes that are never exported, even if they meet the automatic criteria.
+
+Priority (high to low): the `attributeBlacklist` in `di.xml` (always applies, and these attributes are not selectable), "Never export", "Always export", the selection mode. An attribute in both lists is not exported.
+With the defaults (mode *Automatic*, empty lists) the feed is identical to previous versions.

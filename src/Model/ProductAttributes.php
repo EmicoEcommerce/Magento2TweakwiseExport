@@ -27,10 +27,12 @@ class ProductAttributes
      * ProductAttributes constructor.
      * @param EavConfig $eavConfig
      * @param array $attributeBlacklist
+     * @param Config $config
      */
     public function __construct(
         EavConfig $eavConfig,
-        array $attributeBlacklist
+        array $attributeBlacklist,
+        private readonly Config $config
     ) {
         $this->eavConfig = $eavConfig;
         $this->attributeBlacklist = $attributeBlacklist;
@@ -74,16 +76,44 @@ class ProductAttributes
      */
     public function shouldExportAttribute(Attribute $attribute): bool
     {
-        $isBlackListed = $this->isAttributeBlacklisted($attribute);
-        return !$isBlackListed &&
-            (
-                $attribute->getUsedInProductListing() ||
-                $attribute->getIsFilterable() ||
-                $attribute->getIsFilterableInSearch() ||
-                $attribute->getIsSearchable() ||
-                $attribute->getIsVisibleInAdvancedSearch() ||
-                $attribute->getUsedForSortBy()
-            );
+        $attributeCode = $attribute->getAttributeCode();
+        if ($this->isBlacklisted($attributeCode)) {
+            return false;
+        }
+
+        if (in_array($attributeCode, $this->config->getNeverExportAttributes(), true)) {
+            return false;
+        }
+
+        if (in_array($attributeCode, $this->config->getAlwaysExportAttributes(), true)) {
+            return true;
+        }
+
+        return $this->config->getAttributeSelectionMode() === Config::MODE_AUTOMATIC
+            && $this->hasExportFlag($attribute);
+    }
+
+    /**
+     * @param Attribute $attribute
+     * @return bool
+     */
+    private function hasExportFlag(Attribute $attribute): bool
+    {
+        return $attribute->getUsedInProductListing() ||
+            $attribute->getIsFilterable() ||
+            $attribute->getIsFilterableInSearch() ||
+            $attribute->getIsSearchable() ||
+            $attribute->getIsVisibleInAdvancedSearch() ||
+            $attribute->getUsedForSortBy();
+    }
+
+    /**
+     * @param string $attributeCode
+     * @return bool
+     */
+    public function isBlacklisted(string $attributeCode): bool
+    {
+        return in_array($attributeCode, $this->attributeBlacklist, true);
     }
 
     /**
@@ -92,10 +122,6 @@ class ProductAttributes
      */
     protected function isAttributeBlacklisted(Attribute $attribute): bool
     {
-        return in_array(
-            $attribute->getAttributeCode(),
-            $this->attributeBlacklist,
-            true
-        );
+        return $this->isBlacklisted($attribute->getAttributeCode());
     }
 }

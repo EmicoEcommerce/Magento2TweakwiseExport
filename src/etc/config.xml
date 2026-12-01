@@ -64,6 +64,11 @@
                 <batch_size_products>5000</batch_size_products>
                 <batch_size_products_children>5000</batch_size_products_children>
             </export_price>
+            <attribute_export>
+                <mode>automatic</mode>
+                <always_export/>
+                <never_export/>
+            </attribute_export>
         </tweakwise>
     </default>
 </config>

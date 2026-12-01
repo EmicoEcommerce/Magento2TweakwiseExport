@@ -45,6 +45,11 @@ class Config
     public const PATH_DATE_FIELD = 'tweakwise/export/date_field';
     public const PATH_BRAND_ATTRIBUTE = 'tweakwise/export/brand_attribute';
     public const PATH_IMAGE_ATTRIBUTE = 'tweakwise/export/main_image_attribute';
+    public const PATH_ATTRIBUTE_SELECTION_MODE = 'tweakwise/attribute_export/mode';
+    public const PATH_ALWAYS_EXPORT_ATTRIBUTES = 'tweakwise/attribute_export/always_export';
+    public const PATH_NEVER_EXPORT_ATTRIBUTES = 'tweakwise/attribute_export/never_export';
+    public const MODE_AUTOMATIC = 'automatic';
+    public const MODE_SELECTED_ONLY = 'selected_only';
 
     /**
      * Default feed filename
@@ -361,5 +366,39 @@ class Config
     public function getDateAttributes(): array
     {
         return ['created_at', 'updated_at'];
+    }
+
+    /**
+     * @return string
+     */
+    public function getAttributeSelectionMode(): string
+    {
+        $mode = (string) $this->config->getValue(self::PATH_ATTRIBUTE_SELECTION_MODE);
+        return $mode === self::MODE_SELECTED_ONLY ? self::MODE_SELECTED_ONLY : self::MODE_AUTOMATIC;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getAlwaysExportAttributes(): array
+    {
+        return $this->getAttributeList(self::PATH_ALWAYS_EXPORT_ATTRIBUTES);
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getNeverExportAttributes(): array
+    {
+        return $this->getAttributeList(self::PATH_NEVER_EXPORT_ATTRIBUTES);
+    }
+
+    /**
+     * @param string $path
+     * @return string[]
+     */
+    private function getAttributeList(string $path): array
+    {
+        return array_values(array_filter(explode(',', (string) $this->config->getValue($path))));
     }
 }

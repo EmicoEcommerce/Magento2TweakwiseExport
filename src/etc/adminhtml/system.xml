@@ -313,6 +313,26 @@
                     </depends>
                 </field>
             </group>
+            <group id="attribute_export" translate="label" type="text" sortOrder="1100" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Attribute export</label>
+                <field id="mode" translate="label,comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Attribute selection mode</label>
+                    <comment>Automatic: attributes used for listing, filtering, search or sorting are exported. Only selected attributes: only the attributes under "Always export" are exported. Fixed product fields (name, price, categories, etc.) are always exported. Attributes on the di.xml blacklist are never exported.</comment>
+                    <source_model>Tweakwise\Magento2TweakwiseExport\Model\Config\Source\AttributeSelectionMode</source_model>
+                </field>
+                <field id="always_export" translate="label,comment" type="multiselect" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Always export</label>
+                    <comment>These attributes are always exported, even if they are not filterable or searchable.</comment>
+                    <source_model>Tweakwise\Magento2TweakwiseExport\Model\Config\Source\ExportableProductAttributes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                </field>
+                <field id="never_export" translate="label,comment" type="multiselect" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Never export</label>
+                    <comment>These attributes are never exported. This takes precedence over "Always export".</comment>
+                    <source_model>Tweakwise\Magento2TweakwiseExport\Model\Config\Source\ExportableProductAttributes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                </field>
+            </group>
         </section>
     </system>
 </config>
