@@ -27,10 +27,14 @@ class RequestValidator
      */
     public function validateRequestKey(RequestInterface $request): bool
     {
-        $key = $this->config->getKey();
+        $key = (string) $this->config->getKey();
         $requestKey = $request->getParam('key');
 
-        return $key === $requestKey;
+        if ($key === '' || !is_string($requestKey)) {
+            return false;
+        }
+
+        return hash_equals($key, $requestKey);
     }
 
     public function validateStoreKey(RequestInterface $request): bool
