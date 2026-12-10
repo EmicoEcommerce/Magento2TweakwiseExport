@@ -68,10 +68,7 @@ class ExportEntityChildTest extends TestCase
     {
         $store = $this->createStub(Store::class);
         $config = $this->createStub(Config::class);
-        $grouped = true;
-        $config->method('isGroupedExport')->willReturnCallback(static function () use (&$grouped): bool {
-            return $grouped;
-        });
+        $config->method('isGroupedExport')->willReturnOnConsecutiveCalls(true, false);
         $config->method('getBrandAttribute')->willReturn('');
         $config->method('getImageAttribute')->willReturn('');
 
@@ -116,7 +113,6 @@ class ExportEntityChildTest extends TestCase
         self::assertCount(1, $items);
         self::assertSame(2, $items[0]['entity_id']);
 
-        $grouped = false;
         $items = iterator_to_array((new ReflectionMethod(Iterator::class, 'processBatch'))->invoke(
             $iterator,
             $collection
