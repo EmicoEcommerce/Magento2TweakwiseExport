@@ -19,6 +19,7 @@ use Tweakwise\Magento2TweakwiseExport\Model\StockItem;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\EavIterator;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\Collection;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\ExportEntityChild;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\ExportEntityConfigurable;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\Iterator;
 
 class ExportEntityChildTest extends TestCase
@@ -67,7 +68,10 @@ class ExportEntityChildTest extends TestCase
     {
         $store = $this->createStub(Store::class);
         $config = $this->createStub(Config::class);
-        $config->method('isGroupedExport')->willReturn(true);
+        $grouped = true;
+        $config->method('isGroupedExport')->willReturnCallback(static function () use (&$grouped): bool {
+            return $grouped;
+        });
         $config->method('getBrandAttribute')->willReturn('');
         $config->method('getImageAttribute')->willReturn('');
 
@@ -75,6 +79,9 @@ class ExportEntityChildTest extends TestCase
         $excluded->method('getId')->willReturn(1);
         $excluded->method('shouldExport')->willReturn(true);
         $excluded->method('shouldExportAsGroupedItem')->willReturn(false);
+        $excluded->method('getAttribute')->willReturn('');
+        $excluded->method('getCategories')->willReturn([]);
+        $excluded->method('getAttributes')->willReturn([]);
 
         $included = $this->createStub(ExportEntityChild::class);
         $included->method('getId')->willReturn(2);
@@ -84,9 +91,17 @@ class ExportEntityChildTest extends TestCase
         $included->method('getCategories')->willReturn([]);
         $included->method('getAttributes')->willReturn([]);
 
+        $parent = $this->createStub(ExportEntityConfigurable::class);
+        $parent->method('getId')->willReturn(3);
+        $parent->method('shouldExport')->willReturn(true);
+        $parent->method('getAttribute')->willReturn('');
+        $parent->method('getCategories')->willReturn([]);
+        $parent->method('getAttributes')->willReturn([]);
+
         $collection = new Collection($store);
         $collection->add($excluded);
         $collection->add($included);
+        $collection->add($parent);
 
         $iterator = (new ReflectionClass(Iterator::class))->newInstanceWithoutConstructor();
         (new ReflectionProperty(Iterator::class, 'config'))->setValue($iterator, $config);
@@ -100,5 +115,13 @@ class ExportEntityChildTest extends TestCase
 
         self::assertCount(1, $items);
         self::assertSame(2, $items[0]['entity_id']);
+
+        $grouped = false;
+        $items = iterator_to_array((new ReflectionMethod(Iterator::class, 'processBatch'))->invoke(
+            $iterator,
+            $collection
+        ));
+
+        self::assertSame([1, 3], array_column($items, 'entity_id'));
     }
 }

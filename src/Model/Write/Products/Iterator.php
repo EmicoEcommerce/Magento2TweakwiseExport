@@ -260,15 +260,7 @@ class Iterator extends EavIterator
         $isGroupedExport = $this->config->isGroupedExport($this->store);
 
         foreach ($collection as $entity) {
-            if ($isGroupedExport && $entity instanceof ExportEntityChild) {
-                if (!$entity->shouldExportAsGroupedItem()) {
-                    continue;
-                }
-            } elseif (!$entity->shouldExport()) {
-                continue;
-            }
-
-            if ($isGroupedExport && $entity instanceof ExportEntityConfigurable) {
+            if (!$this->shouldExportItem($entity, $isGroupedExport)) {
                 continue;
             }
 
@@ -285,6 +277,15 @@ class Iterator extends EavIterator
                 'attributes' => $entity->getAttributes(),
             ];
         }
+    }
+
+    private function shouldExportItem(ExportEntity $entity, bool $isGroupedExport): bool
+    {
+        if ($isGroupedExport && $entity instanceof ExportEntityChild) {
+            return $entity->shouldExportAsGroupedItem();
+        }
+
+        return $entity->shouldExport() && (!$isGroupedExport || !$entity instanceof ExportEntityConfigurable);
     }
 
     /**
