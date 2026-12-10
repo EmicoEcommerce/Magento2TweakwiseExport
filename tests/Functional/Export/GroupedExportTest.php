@@ -10,6 +10,7 @@ use Emico\CodeCept\Models\Fixtures\ConfigurableProductFixture;
 use Emico\CodeCept\Models\Fixtures\ProductFixture;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
+use Magento\CatalogInventory\Model\Configuration as StockConfiguration;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
 use Tweakwise\Test\Support\Export\AbstractExportTest;
 
@@ -83,6 +84,7 @@ class GroupedExportTest extends AbstractExportTest
 
     public function testOutOfStockChildIsNotExported(): void
     {
+        $this->tester->mockConfig(StockConfiguration::XML_PATH_SHOW_OUT_OF_STOCK, '0');
         $this->tester->mockConfig(Config::PATH_OUT_OF_STOCK_CHILDREN, '0');
 
         [$inStock, $outOfStock] = $this->createParentWithOutOfStockChild('grouped-test-out-of-stock');
@@ -93,11 +95,25 @@ class GroupedExportTest extends AbstractExportTest
         $this->assertNotInFeed($items, $outOfStock);
     }
 
-    public function testOutOfStockChildIsExportedWhenEnabled(): void
+    public function testOutOfStockChildIsNotExportedWhenChildAttributesAreEnabled(): void
     {
+        $this->tester->mockConfig(StockConfiguration::XML_PATH_SHOW_OUT_OF_STOCK, '0');
         $this->tester->mockConfig(Config::PATH_OUT_OF_STOCK_CHILDREN, '1');
 
         [$inStock, $outOfStock] = $this->createParentWithOutOfStockChild('grouped-test-out-of-stock-shown');
+
+        $items = $this->exportFeed();
+
+        $this->assertInFeed($items, $inStock);
+        $this->assertNotInFeed($items, $outOfStock);
+    }
+
+    public function testOutOfStockChildFollowsMagentoStockVisibility(): void
+    {
+        $this->tester->mockConfig(StockConfiguration::XML_PATH_SHOW_OUT_OF_STOCK, '1');
+        $this->tester->mockConfig(Config::PATH_OUT_OF_STOCK_CHILDREN, '0');
+
+        [$inStock, $outOfStock] = $this->createParentWithOutOfStockChild('grouped-test-out-of-stock-visible');
 
         $items = $this->exportFeed();
 

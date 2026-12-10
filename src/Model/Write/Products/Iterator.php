@@ -257,9 +257,18 @@ class Iterator extends EavIterator
 
         $brandAttribute = $this->config->getBrandAttribute($this->store);
         $imageAttribute = $this->config->getImageAttribute($this->store);
+        $isGroupedExport = $this->config->isGroupedExport($this->store);
 
-        foreach ($collection->getExported() as $entity) {
-            if ($this->config->isGroupedExport($this->store) && $entity instanceof ExportEntityConfigurable) {
+        foreach ($collection as $entity) {
+            if ($isGroupedExport && $entity instanceof ExportEntityChild) {
+                if (!$entity->shouldExportAsGroupedItem()) {
+                    continue;
+                }
+            } elseif (!$entity->shouldExport()) {
+                continue;
+            }
+
+            if ($isGroupedExport && $entity instanceof ExportEntityConfigurable) {
                 continue;
             }
 

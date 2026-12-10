@@ -80,6 +80,13 @@ class ExportEntityChild extends ExportEntity
             $this->shouldExportByWebsite();
     }
 
+    public function shouldExportAsGroupedItem(): bool
+    {
+        return parent::shouldExportByStock()
+            && $this->shouldExportByStatus()
+            && $this->shouldExportByWebsite();
+    }
+
     /**
      * @return bool
      */

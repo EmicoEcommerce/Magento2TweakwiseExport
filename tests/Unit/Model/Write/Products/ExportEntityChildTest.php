@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tweakwise\Test\Unit\Model\Write\Products;
+
+use Magento\Catalog\Model\Product\Attribute\Source\Status;
+use Magento\Catalog\Model\Product\Visibility;
+use Magento\CatalogInventory\Api\StockConfigurationInterface;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionProperty;
+use Tweakwise\Magento2TweakwiseExport\Model\Config;
+use Tweakwise\Magento2TweakwiseExport\Model\Helper;
+use Tweakwise\Magento2TweakwiseExport\Model\StockItem;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\EavIterator;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\Collection;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\ExportEntityChild;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\Iterator;
+
+class ExportEntityChildTest extends TestCase
+{
+    public function testGroupedItemStockVisibilityIsIndependentOfChildAttributeSetting(): void
+    {
+        foreach ([false, true] as $showOutOfStock) {
+            foreach ([false, true] as $includeChildAttributes) {
+                $store = $this->createStub(Store::class);
+                $store->method('getId')->willReturn(1);
+
+                $storeManager = $this->createStub(StoreManagerInterface::class);
+                $storeManager->method('isSingleStoreMode')->willReturn(true);
+
+                $stockConfiguration = $this->createStub(StockConfigurationInterface::class);
+                $stockConfiguration->method('isShowOutOfStock')->willReturn($showOutOfStock);
+
+                $config = $this->createStub(Config::class);
+                $config->method('getDateAttributes')->willReturn([]);
+                $config->method('isOutOfStockChildren')->willReturn($includeChildAttributes);
+
+                $child = new ExportEntityChild(
+                    $config,
+                    $store,
+                    $storeManager,
+                    $stockConfiguration,
+                    $this->createStub(Visibility::class),
+                    $this->createStub(Helper::class)
+                );
+                $child->setStatus(Status::STATUS_ENABLED);
+                $child->setStockItem(new StockItem());
+
+                self::assertSame($showOutOfStock, $child->shouldExportAsGroupedItem());
+                self::assertSame($includeChildAttributes, $child->shouldExport());
+
+                $child->getStockItem()->setIsInStock(1);
+                self::assertTrue($child->shouldExportAsGroupedItem());
+
+                $child->setStatus(Status::STATUS_DISABLED);
+                self::assertFalse($child->shouldExportAsGroupedItem());
+            }
+        }
+    }
+
+    public function testGroupedIteratorUsesItemEligibilityInsteadOfChildAttributeEligibility(): void
+    {
+        $store = $this->createStub(Store::class);
+        $config = $this->createStub(Config::class);
+        $config->method('isGroupedExport')->willReturn(true);
+        $config->method('getBrandAttribute')->willReturn('');
+        $config->method('getImageAttribute')->willReturn('');
+
+        $excluded = $this->createStub(ExportEntityChild::class);
+        $excluded->method('getId')->willReturn(1);
+        $excluded->method('shouldExport')->willReturn(true);
+        $excluded->method('shouldExportAsGroupedItem')->willReturn(false);
+
+        $included = $this->createStub(ExportEntityChild::class);
+        $included->method('getId')->willReturn(2);
+        $included->method('shouldExport')->willReturn(false);
+        $included->method('shouldExportAsGroupedItem')->willReturn(true);
+        $included->method('getAttribute')->willReturn('');
+        $included->method('getCategories')->willReturn([]);
+        $included->method('getAttributes')->willReturn([]);
+
+        $collection = new Collection($store);
+        $collection->add($excluded);
+        $collection->add($included);
+
+        $iterator = (new ReflectionClass(Iterator::class))->newInstanceWithoutConstructor();
+        (new ReflectionProperty(Iterator::class, 'config'))->setValue($iterator, $config);
+        (new ReflectionProperty(Iterator::class, 'collectionDecorators'))->setValue($iterator, []);
+        (new ReflectionProperty(EavIterator::class, 'store'))->setValue($iterator, $store);
+
+        $items = iterator_to_array((new ReflectionMethod(Iterator::class, 'processBatch'))->invoke(
+            $iterator,
+            $collection
+        ));
+
+        self::assertCount(1, $items);
+        self::assertSame(2, $items[0]['entity_id']);
+    }
+}
