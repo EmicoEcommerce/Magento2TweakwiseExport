@@ -106,7 +106,7 @@ All export settings can be found under Stores -> Configuration -> Catalog -> Twe
 - **Archive**: Number of feeds to keep in archive.
 - **Export in Real Time**: Always export the feed in real time when requested. Not recommended for production.
 - **Tweakwise Import API Url**: API trigger URL to start import in Tweakwise after feed generation.
-- **Include out-of-stock child products in export**: When enabled, eligible out-of-stock children's attributes are combined into parent products when groupcode export is disabled, unless excluded by other settings. When groupcode export is enabled, eligible out-of-stock configurable children are exported as separate items. Warning: this can significantly increase the size of your feed.
+- **Export out of stock combined product children**: Export out-of-stock child attributes in parent products.
 - **Exclude child attributes**: Attributes that should not be combined in parent products.
 - **Skip children for composite type(s)**: Composite product types for which child attributes should be excluded.
 - **Date field**: Select how the created and updated date is exported.
