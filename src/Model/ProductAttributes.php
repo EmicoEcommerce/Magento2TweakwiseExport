@@ -9,6 +9,8 @@ use Magento\Framework\Exception\LocalizedException;
 
 class ProductAttributes
 {
+    public const FIXED_ATTRIBUTES = ['name', 'sku', 'url_key', 'status', 'visibility', 'type_id'];
+
     /**
      * @var EavConfig
      */
@@ -44,6 +46,48 @@ class ProductAttributes
      */
     public function getAttributesToExport(?array $attributeCodes = null): array
     {
+        return $this->filterAttributes($attributeCodes, fn(Attribute $attribute) => $this->shouldExportAttribute($attribute));
+    }
+
+    /**
+     * @param string[]|null $attributeCodes
+     * @return Attribute[]
+     */
+    public function getAttributesToExportInFeed(?array $attributeCodes = null): array
+    {
+        $always = $this->config->getAlwaysExportAttributes();
+        $never = $this->config->getNeverExportAttributes();
+        $automatic = $this->config->getAttributeSelectionMode() === Config::MODE_AUTOMATIC;
+
+        return $this->filterAttributes(
+            $attributeCodes,
+            function (Attribute $attribute) use ($always, $never, $automatic): bool {
+                $attributeCode = $attribute->getAttributeCode();
+                if ($this->isBlacklisted($attributeCode) || in_array($attributeCode, $never, true)) {
+                    return false;
+                }
+
+                return in_array($attributeCode, $always, true) || ($automatic && $this->hasExportFlag($attribute));
+            }
+        );
+    }
+
+    /**
+     * @param Attribute $attribute
+     * @return bool
+     */
+    public function shouldExportAttribute(Attribute $attribute): bool
+    {
+        return !$this->isBlacklisted($attribute->getAttributeCode()) && $this->hasExportFlag($attribute);
+    }
+
+    /**
+     * @param string[]|null $attributeCodes
+     * @param callable $shouldExport
+     * @return Attribute[]
+     */
+    private function filterAttributes(?array $attributeCodes, callable $shouldExport): array
+    {
         try {
             $type = $this->eavConfig->getEntityType(Product::ENTITY);
         } catch (LocalizedException $e) {
@@ -60,7 +104,7 @@ class ProductAttributes
 
         $attributesForExport = [];
         foreach ($attributeCollection as $attribute) {
-            if (!$this->shouldExportAttribute($attribute)) {
+            if (!$shouldExport($attribute)) {
                 continue;
             }
 
@@ -68,29 +112,6 @@ class ProductAttributes
         }
 
         return $attributesForExport;
-    }
-
-    /**
-     * @param Attribute $attribute
-     * @return bool
-     */
-    public function shouldExportAttribute(Attribute $attribute): bool
-    {
-        $attributeCode = $attribute->getAttributeCode();
-        if ($this->isBlacklisted($attributeCode)) {
-            return false;
-        }
-
-        if (in_array($attributeCode, $this->config->getNeverExportAttributes(), true)) {
-            return false;
-        }
-
-        if (in_array($attributeCode, $this->config->getAlwaysExportAttributes(), true)) {
-            return true;
-        }
-
-        return $this->config->getAttributeSelectionMode() === Config::MODE_AUTOMATIC
-            && $this->hasExportFlag($attribute);
     }
 
     /**

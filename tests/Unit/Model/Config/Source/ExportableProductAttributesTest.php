@@ -18,12 +18,14 @@ class ExportableProductAttributesTest extends Unit
         Mockery::close();
     }
 
-    public function testExcludesBlacklistedAndSortsByLabel(): void
+    public function testExcludesBlacklistedAndFixedAttributesAndSortsByLabel(): void
     {
         $type = Mockery::mock(Type::class);
         $type->shouldReceive('getAttributeCollection')->andReturn([
             $this->attribute('size', 'Size'),
             $this->attribute('category_ids', 'Categories'),
+            $this->attribute('sku', 'SKU'),
+            $this->attribute('url_key', 'URL Key'),
             $this->attribute('color', 'Color'),
             $this->attribute('sku_only', null),
         ]);

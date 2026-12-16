@@ -36,7 +36,7 @@ class ExportableProductAttributes implements OptionSourceInterface
         $options = [];
         foreach ($type->getAttributeCollection() as $attribute) {
             $code = $attribute->getAttributeCode();
-            if ($this->productAttributes->isBlacklisted($code)) {
+            if ($this->productAttributes->isBlacklisted($code) || in_array($code, ProductAttributes::FIXED_ATTRIBUTES, true)) {
                 continue;
             }
 

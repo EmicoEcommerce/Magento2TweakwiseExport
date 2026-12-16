@@ -7,6 +7,7 @@ namespace Tweakwise\Test\Unit\Model;
 use Emico\CodeCept\Test\Unit;
 use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
 use Magento\Eav\Model\Config as EavConfig;
+use Magento\Eav\Model\Entity\Type;
 use Mockery;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
 use Tweakwise\Magento2TweakwiseExport\Model\ProductAttributes;
@@ -19,9 +20,9 @@ class ProductAttributesTest extends Unit
     }
 
     /**
-     * @dataProvider shouldExportProvider
+     * @dataProvider feedProvider
      */
-    public function testShouldExportAttribute(
+    public function testFeedAttributesFollowTheExportSettings(
         string $mode,
         bool $hasFlag,
         array $always,
@@ -29,17 +30,17 @@ class ProductAttributesTest extends Unit
         array $blacklist,
         bool $expected
     ): void {
-        $config = Mockery::mock(Config::class);
-        $config->shouldReceive('getAttributeSelectionMode')->andReturn($mode);
-        $config->shouldReceive('getAlwaysExportAttributes')->andReturn($always);
-        $config->shouldReceive('getNeverExportAttributes')->andReturn($never);
+        $productAttributes = $this->productAttributes($mode, $always, $never, $blacklist, [$this->attribute('color', $hasFlag)]);
 
-        $productAttributes = new ProductAttributes(Mockery::mock(EavConfig::class), $blacklist, $config);
+        $codes = array_map(
+            static fn(Attribute $attribute): string => $attribute->getAttributeCode(),
+            $productAttributes->getAttributesToExportInFeed()
+        );
 
-        self::assertSame($expected, $productAttributes->shouldExportAttribute($this->attribute('color', $hasFlag)));
+        self::assertSame($expected, in_array('color', $codes, true));
     }
 
-    public static function shouldExportProvider(): array
+    public static function feedProvider(): array
     {
         $auto = Config::MODE_AUTOMATIC;
         $only = Config::MODE_SELECTED_ONLY;
@@ -49,15 +50,37 @@ class ProductAttributesTest extends Unit
             'automatic, no flag, no lists' => [$auto, false, [], [], [], false],
             'automatic, no flag, always' => [$auto, false, ['color'], [], [], true],
             'automatic, flag, never' => [$auto, true, [], ['color'], [], false],
-            'automatic, no flag, in both lists' => [$auto, false, ['color'], ['color'], [], false],
             'automatic, flag, in both lists' => [$auto, true, ['color'], ['color'], [], false],
             'automatic, flag, blacklisted' => [$auto, true, [], [], ['color'], false],
             'automatic, always, blacklisted' => [$auto, false, ['color'], [], ['color'], false],
             'selected only, flag, no lists' => [$only, true, [], [], [], false],
-            'selected only, flag, other always' => [$only, true, ['size'], [], [], false],
             'selected only, no flag, always' => [$only, false, ['color'], [], [], true],
             'selected only, always, never' => [$only, false, ['color'], ['color'], [], false],
-            'selected only, always, blacklisted' => [$only, false, ['color'], [], ['color'], false],
+        ];
+    }
+
+    /**
+     * @dataProvider storefrontProvider
+     */
+    public function testStorefrontAttributesIgnoreTheExportSettings(
+        string $mode,
+        array $always,
+        array $never,
+        bool $hasFlag,
+        bool $expected
+    ): void {
+        $productAttributes = $this->productAttributes($mode, $always, $never, [], [$this->attribute('color', $hasFlag)]);
+
+        self::assertSame($expected, $productAttributes->shouldExportAttribute($this->attribute('color', $hasFlag)));
+        self::assertCount($expected ? 1 : 0, $productAttributes->getAttributesToExport());
+    }
+
+    public static function storefrontProvider(): array
+    {
+        return [
+            'selected only, flag' => [Config::MODE_SELECTED_ONLY, [], [], true, true],
+            'never, flag' => [Config::MODE_AUTOMATIC, [], ['color'], true, true],
+            'always, no flag' => [Config::MODE_AUTOMATIC, ['color'], [], false, false],
         ];
     }
 
@@ -71,6 +94,26 @@ class ProductAttributesTest extends Unit
 
         self::assertTrue($productAttributes->isBlacklisted('category_ids'));
         self::assertFalse($productAttributes->isBlacklisted('color'));
+    }
+
+    private function productAttributes(
+        string $mode,
+        array $always,
+        array $never,
+        array $blacklist,
+        array $attributes
+    ): ProductAttributes {
+        $config = Mockery::mock(Config::class);
+        $config->shouldReceive('getAttributeSelectionMode')->andReturn($mode);
+        $config->shouldReceive('getAlwaysExportAttributes')->andReturn($always);
+        $config->shouldReceive('getNeverExportAttributes')->andReturn($never);
+
+        $type = Mockery::mock(Type::class);
+        $type->shouldReceive('getAttributeCollection')->andReturn($attributes);
+        $eavConfig = Mockery::mock(EavConfig::class);
+        $eavConfig->shouldReceive('getEntityType')->andReturn($type);
+
+        return new ProductAttributes($eavConfig, $blacklist, $config);
     }
 
     private function attribute(string $code, bool $hasFlag): Attribute

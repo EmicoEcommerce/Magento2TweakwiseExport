@@ -31,14 +31,11 @@ class IteratorInitializer
     public function initializeAttributes(EavIterator $iterator)
     {
         // Add default attributes
-        $iterator->selectAttribute('name');
-        $iterator->selectAttribute('sku');
-        $iterator->selectAttribute('url_key');
-        $iterator->selectAttribute('status');
-        $iterator->selectAttribute('visibility');
-        $iterator->selectAttribute('type_id');
+        foreach (ProductAttributes::FIXED_ATTRIBUTES as $attributeCode) {
+            $iterator->selectAttribute($attributeCode);
+        }
 
-        foreach ($this->productAttributes->getAttributesToExport() as $attribute) {
+        foreach ($this->productAttributes->getAttributesToExportInFeed() as $attribute) {
             $iterator->selectAttribute($attribute->getAttributeCode());
         }
     }

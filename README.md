@@ -152,4 +152,5 @@ Settings under Stores -> Configuration -> Catalog -> Tweakwise -> Attribute expo
 - **Never export**: attributes that are never exported, even if they meet the automatic criteria.
 
 Priority (high to low): the `attributeBlacklist` in `di.xml` (always applies, and these attributes are not selectable), "Never export", "Always export", the selection mode. An attribute in both lists is not exported.
+The fixed fields (name, sku, url_key, status, visibility, type_id) are always exported and cannot be selected. These settings only apply to the feed: the storefront filter attribute map and the filter URL slugs keep using the automatic criteria.
 With the defaults (mode *Automatic*, empty lists) the feed is identical to previous versions.
