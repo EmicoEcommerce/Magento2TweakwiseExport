@@ -40,7 +40,7 @@ abstract class AbstractExportTest extends Unit
     }
 
     /** @return SimpleXMLElement[] */
-    protected function exportFeed(): array
+    protected function exportFeed(?string $type = null, bool $preserveGroupCode = false): array
     {
         $objectManager = $this->tester->getObjectManager();
         $objectManager->reset();
@@ -48,14 +48,16 @@ abstract class AbstractExportTest extends Unit
         $feedFile = codecept_output_dir('export-' . uniqid('', true) . '.xml');
         $this->feedFiles[] = $feedFile;
 
-        $objectManager->get(Export::class)->generateToFile($feedFile, false);
+        $objectManager->get(Export::class)->generateToFile($feedFile, false, null, $type);
 
         $feed = simplexml_load_file($feedFile);
         $this->assertInstanceOf(SimpleXMLElement::class, $feed);
 
         $items = [];
-        foreach ($feed->items->item as $item) {
-            $items[(string)strtok((string)$item->id, '-')] = $item;
+        $feedItems = $type === 'stock' ? $feed->item : $feed->items->item;
+        foreach ($feedItems as $item) {
+            $id = (string)$item->id;
+            $items[$preserveGroupCode ? $id : (string)strtok($id, '-')] = $item;
         }
 
         return $items;

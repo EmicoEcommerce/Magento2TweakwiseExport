@@ -12,6 +12,7 @@ namespace Tweakwise\Magento2TweakwiseExport\Model\Write\Stock;
 use Tweakwise\Magento2TweakwiseExport\Model\Helper;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\EavIterator;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\CollectionDecorator\DecoratorInterface;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\IteratorFactory as ProductsIteratorFactory;
 use Generator;
 use Magento\Catalog\Model\Product;
 use Magento\Eav\Model\Config as EavConfig;
@@ -49,6 +50,7 @@ class Iterator extends EavIterator
      * @param IteratorInitializer $iteratorInitializer
      * @param DecoratorInterface[] $collectionDecorators
      * @param TweakwiseConfig $config
+     * @param ProductsIteratorFactory $productsIteratorFactory
      */
     public function __construct(
         Helper $helper,
@@ -59,7 +61,8 @@ class Iterator extends EavIterator
         CollectionFactory $collectionFactory,
         IteratorInitializer $iteratorInitializer,
         array $collectionDecorators,
-        TweakwiseConfig $config
+        private readonly TweakwiseConfig $config,
+        private readonly ProductsIteratorFactory $productsIteratorFactory
     ) {
         parent::__construct(
             $helper,
@@ -84,6 +87,21 @@ class Iterator extends EavIterator
      */
     public function getIterator(): Traversable
     {
+        if ($this->config->isGroupedExport($this->store)) {
+            $productsIterator = $this->productsIteratorFactory->create();
+            $productsIterator->setStore($this->store);
+            $productsIterator->setEntityIds($this->getEntityIds());
+            foreach ($productsIterator as $entity) {
+                yield [
+                    'entity_id' => $entity['entity_id'],
+                    'stock' => $entity['stock'],
+                    'groupcode' => $entity['groupcode'],
+                ];
+            }
+
+            return;
+        }
+
         $batch = $this->collectionFactory->create(['store' => $this->store]);
         foreach (parent::getIterator() as $entityData) {
             $entity = $this->entityFactory->create(

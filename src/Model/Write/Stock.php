@@ -155,7 +155,7 @@ class Stock implements WriterInterface
         $xml->startElement('item');
 
         // Write product base data
-        $tweakwiseId = $this->helper->getTweakwiseId($storeId, $data['entity_id']);
+        $tweakwiseId = $this->helper->getTweakwiseId($storeId, $data['entity_id'], $data['groupcode'] ?? null);
         $xml->writeElement('id', $tweakwiseId);
         $xml->startElement('values');
         $xml->writeElement('value', $this->scalarValue($data['stock']));
