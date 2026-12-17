@@ -100,7 +100,7 @@ All export settings can be found under Stores -> Configuration -> Catalog -> Twe
 - **Enabled**: If products of that store should be exported to Tweakwise. If disabled, navigation and search should also be disabled for that store.
 - **Store Level Export**: Enables generating separate feeds for each store. If enabled, feeds are generated per store.
 - **Use groupcode for export**: Use groupcode for product export.
-- **Key**: Used to validate feed and cache flush requests. The feed will only be served if the request contains the correct key.
+- **Key**: Used to validate feed and cache flush requests. The feed will only be served if the request contains the correct key. If no key is configured, feed and cache flush requests are rejected (404).
 - **Allow cache flush**: Allows automated cache flush via a specific URL. Used for post-publish cache clearing.
 - **Validate**: Validates export on product, category, and product-category link count.
 - **Archive**: Number of feeds to keep in archive.
