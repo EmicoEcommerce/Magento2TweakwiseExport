@@ -13,9 +13,15 @@ use Magento\Framework\Model\ResourceModel\Db\Context as DbContext;
 use Magento\Store\Model\Store;
 use Mockery;
 use ReflectionClass;
+use ReflectionMethod;
+use ReflectionProperty;
 use Tweakwise\Magento2TweakwiseExport\Model\Config as TweakwiseConfig;
 use Tweakwise\Magento2TweakwiseExport\Model\Helper;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\EavIterator;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\Collection;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\CollectionFactory;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\ExportEntityChild;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\ExportEntityConfigurable;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\ExportEntityFactory;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\Iterator;
 use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\IteratorInitializer;
@@ -184,6 +190,66 @@ class IteratorTest extends Unit
 
         self::assertSame(['brand' => '', 'image' => 'manufacturer'], $this->getActiveStoreAttributes($iterator));
         self::assertArrayHasKey('manufacturer', $this->getAttributesByCode($iterator));
+    }
+
+    public function testGroupedIteratorUsesItemEligibilityInsteadOfChildAttributeEligibility(): void
+    {
+        self::assertSame([2], $this->getExportedItemIds(true));
+    }
+
+    public function testUngroupedIteratorUsesChildAttributeEligibility(): void
+    {
+        self::assertSame([1, 3], $this->getExportedItemIds(false));
+    }
+
+    /** @return int[] */
+    private function getExportedItemIds(bool $isGroupedExport): array
+    {
+        $store = $this->createStub(Store::class);
+        $config = $this->createStub(TweakwiseConfig::class);
+        $config->method('isGroupedExport')->willReturn($isGroupedExport);
+        $config->method('getBrandAttribute')->willReturn('');
+        $config->method('getImageAttribute')->willReturn('');
+
+        $excluded = $this->createStub(ExportEntityChild::class);
+        $excluded->method('getId')->willReturn(1);
+        $excluded->method('shouldExport')->willReturn(true);
+        $excluded->method('shouldExportAsGroupedItem')->willReturn(false);
+        $excluded->method('getAttribute')->willReturn('');
+        $excluded->method('getCategories')->willReturn([]);
+        $excluded->method('getAttributes')->willReturn([]);
+
+        $included = $this->createStub(ExportEntityChild::class);
+        $included->method('getId')->willReturn(2);
+        $included->method('shouldExport')->willReturn(false);
+        $included->method('shouldExportAsGroupedItem')->willReturn(true);
+        $included->method('getAttribute')->willReturn('');
+        $included->method('getCategories')->willReturn([]);
+        $included->method('getAttributes')->willReturn([]);
+
+        $parent = $this->createStub(ExportEntityConfigurable::class);
+        $parent->method('getId')->willReturn(3);
+        $parent->method('shouldExport')->willReturn(true);
+        $parent->method('getAttribute')->willReturn('');
+        $parent->method('getCategories')->willReturn([]);
+        $parent->method('getAttributes')->willReturn([]);
+
+        $collection = new Collection($store);
+        $collection->add($excluded);
+        $collection->add($included);
+        $collection->add($parent);
+
+        $iterator = (new ReflectionClass(Iterator::class))->newInstanceWithoutConstructor();
+        (new ReflectionProperty(Iterator::class, 'config'))->setValue($iterator, $config);
+        (new ReflectionProperty(Iterator::class, 'collectionDecorators'))->setValue($iterator, []);
+        (new ReflectionProperty(EavIterator::class, 'store'))->setValue($iterator, $store);
+
+        $items = iterator_to_array((new ReflectionMethod(Iterator::class, 'processBatch'))->invoke(
+            $iterator,
+            $collection
+        ));
+
+        return array_column($items, 'entity_id');
     }
 
     /**
