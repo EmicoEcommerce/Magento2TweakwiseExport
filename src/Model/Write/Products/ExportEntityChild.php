@@ -80,6 +80,12 @@ class ExportEntityChild extends ExportEntity
             $this->shouldExportByWebsite();
     }
 
+    /**
+     * Grouped child items follow Magento's "Display Out of Stock Products" setting,
+     * not the Tweakwise out_of_stock_children setting.
+     *
+     * @return bool
+     */
     public function shouldExportAsGroupedItem(): bool
     {
         return parent::shouldExportByStock()
