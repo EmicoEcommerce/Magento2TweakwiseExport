@@ -27,6 +27,15 @@
                     <label>Store Level Export</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
+                <field id="feed_groups" translate="label,comment" type="text" sortOrder="2" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Feed groups</label>
+                    <comment>Export several store views in one feed per group. Store views without a group keep their own feed. A group feed url is: www.example.com/tweakwise/feed/export/key/XXXX/feed/{code}. A group without an import API url does not trigger an import.</comment>
+                    <frontend_model>Tweakwise\Magento2TweakwiseExport\Block\Config\Form\Field\FeedGroups</frontend_model>
+                    <backend_model>Tweakwise\Magento2TweakwiseExport\Model\Config\Backend\FeedGroups</backend_model>
+                    <depends>
+                        <field id="store_level_export_enabled">1</field>
+                    </depends>
+                </field>
                 <field id="grouped_export_enabled" translate="label" type="select" sortOrder="3" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Use groupcode for export</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
@@ -55,7 +64,7 @@
 
                 <field id="feed_key" translate="label,comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Key</label>
-                    <comment>Export url will be: www.example.com/tweakwise/feed/export/key/XXXX. If Store Level Export enabled, add /store/{store_code} to the store url/</comment>
+                    <comment>Export url will be: www.example.com/tweakwise/feed/export/key/XXXX. If Store Level Export enabled, add /store/{store_code} or /feed/{feed_group_code} to the store url</comment>
                     <validate>required-entry</validate>
                     <depends>
                         <field id="enabled">1</field>
@@ -236,7 +245,7 @@
                 <comment>
                     <![CDATA[
                         Export url will be: www.example.com/tweakwise/feed/export/key/XXXX/type/stock.
-                        If Store Level Export enabled, add /store/{store_code} to the store url.
+                        If Store Level Export enabled, add /store/{store_code} or /feed/{feed_group_code} to the store url.
                         ]]>
                 </comment>
                 <field id="schedule" translate="label" type="text" sortOrder="201" showInDefault="1" showInWebsite="0" showInStore="0">
@@ -278,7 +287,7 @@
                 <comment>
                     <![CDATA[
                         Export url will be: www.example.com/tweakwise/feed/export/key/XXXX/type/price.
-                        If Store Level Export enabled, add /store/{store_code} to the store url.
+                        If Store Level Export enabled, add /store/{store_code} or /feed/{feed_group_code} to the store url.
                         ]]>
                 </comment>
                 <field id="schedule" translate="label" type="text" sortOrder="201" showInDefault="1" showInWebsite="0" showInStore="0">

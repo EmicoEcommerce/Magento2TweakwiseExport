@@ -9,6 +9,8 @@
 
 namespace Tweakwise\Magento2TweakwiseExport\Cron;
 
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupProvider;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
 use Tweakwise\Magento2TweakwiseExport\Model\Export as ExportService;
 use Tweakwise\Magento2TweakwiseExport\Model\Logger;
@@ -52,7 +54,9 @@ class Export
         Config $config,
         ExportService $export,
         Logger $log,
-        StoreManagerInterface $storeManager
+        StoreManagerInterface $storeManager,
+        private readonly FeedGroupProvider $feedGroupProvider,
+        private readonly FeedGroupContext $feedGroupContext,
     ) {
         $this->config = $config;
         $this->export = $export;
@@ -92,9 +96,11 @@ class Export
 
         $validate = $this->config->isValidate();
         if ($this->config->isStoreLevelExportEnabled()) {
+            $this->generateGroupFeeds($validate, $type);
+
             foreach ($this->storeManager->getStores() as $store) {
                 // @phpstan-ignore-next-line
-                if (!$this->config->isEnabled($store)) {
+                if (!$this->config->isEnabled($store) || $this->isGrouped((int) $store->getId())) {
                     continue;
                 }
 
@@ -107,5 +113,24 @@ class Export
 
         $feedFile = $this->config->getDefaultFeedFile($store = null, $type);
         $this->export->generateToFile($feedFile, $validate, $store = null, $type);
+    }
+
+    private function generateGroupFeeds(bool $validate, ?string $type): void
+    {
+        foreach ($this->feedGroupProvider->getGroups() as $group) {
+            if (!$this->feedGroupProvider->getEnabledStores($group)) {
+                continue;
+            }
+
+            $this->feedGroupContext->runWithGroup($group, function () use ($validate, $type): void {
+                $feedFile = $this->config->getDefaultFeedFile(null, $type);
+                $this->export->generateToFile($feedFile, $validate, null, $type);
+            });
+        }
+    }
+
+    private function isGrouped(int $storeId): bool
+    {
+        return $this->feedGroupProvider->getGroupByStoreId($storeId) !== null;
     }
 }

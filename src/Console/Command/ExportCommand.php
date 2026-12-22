@@ -8,8 +8,11 @@
 
 namespace Tweakwise\Magento2TweakwiseExport\Console\Command;
 
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupProvider;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
 use Tweakwise\Magento2TweakwiseExport\Model\Export;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroup;
 use Tweakwise\Magento2TweakwiseExport\Model\Logger;
 use Tweakwise\Magento2TweakwiseExport\Profiler\Driver\ConsoleDriver;
 use Exception;
@@ -66,7 +69,9 @@ class ExportCommand extends Command
         Export $export,
         State $state,
         StoreManagerInterface $storeManager,
-        Logger $log
+        Logger $log,
+        private readonly FeedGroupProvider $feedGroupProvider,
+        private readonly FeedGroupContext $feedGroupContext,
     ) {
         $this->config = $config;
         $this->export = $export;
@@ -84,6 +89,7 @@ class ExportCommand extends Command
         $this->setName('tweakwise:export')
             ->addOption('file', 'f', InputArgument::OPTIONAL, 'Export to specific file')
             ->addOption('store', 's', InputArgument::OPTIONAL, 'Export specific store')
+            ->addOption('feed', null, InputArgument::OPTIONAL, 'Export specific feed group')
             ->addOption(
                 'type',
                 't',
@@ -124,6 +130,7 @@ class ExportCommand extends Command
 
                 $isStoreLevelExportEnabled = $this->config->isStoreLevelExportEnabled();
                 $storeCode = (string) $input->getOption('store');
+                $feedCode = (string) $input->getOption('feed');
                 $store = null;
 
                 $type = (string)$input->getOption('type');
@@ -153,11 +160,30 @@ class ExportCommand extends Command
                 $startTime = microtime(true);
                 $feedFile = (string)$input->getOption('file');
 
-                if ($isStoreLevelExportEnabled) {
+                $group = null;
+                if ($feedCode) {
+                    $error = $this->getFeedGroupError($feedCode, $storeCode);
+                    if ($error !== null) {
+                        $output->writeln(sprintf('<error>%s</error>', $error));
+
+                        return -1;
+                    }
+
+                    $group = $this->feedGroupProvider->getGroup($feedCode);
+                }
+
+                if ($group) {
+                    $feedFile = $this->feedGroupContext->runWithGroup(
+                        $group,
+                        fn (): string => $this->exportFeedGroup($output, $group, $feedFile, $validate, $type)
+                    );
+                } elseif ($isStoreLevelExportEnabled) {
                     if (!$storeCode) {
-                        $output->writeln(
-                            '<error>Store level export enabled please provide --store <store-code></error>'
-                        );
+                        $feedOption = $this->feedGroupProvider->getGroups() ? ' or --feed <code>' : '';
+                        $output->writeln(sprintf(
+                            '<error>Store level export enabled please provide --store <store-code>%s</error>',
+                            $feedOption
+                        ));
 
                         return -1;
                     }
@@ -169,6 +195,18 @@ class ExportCommand extends Command
 
                         return -1;
                     }
+                    $storeGroup = $this->feedGroupProvider->getGroupByStoreId((int) $store->getId());
+                    if ($storeGroup) {
+                        $output->writeln(sprintf(
+                            '<error>Store %s is in feed group %s, use --feed %s</error>',
+                            $store->getCode(),
+                            $storeGroup->code,
+                            $storeGroup->code
+                        ));
+
+                        return -1;
+                    }
+
                     // @phpstan-ignore-next-line
                     if (!$this->config->isEnabled($store)) {
                         $output->writeln('<error>Tweakwise export does not enabled in this store</error>');
@@ -215,6 +253,46 @@ class ExportCommand extends Command
                 return 0;
             }
         );
+    }
+
+    private function getFeedGroupError(string $feedCode, string $storeCode): ?string
+    {
+        if ($storeCode) {
+            return 'Use either --store or --feed, not both';
+        }
+
+        if (!$this->config->isStoreLevelExportEnabled()) {
+            return 'Store level export disabled, remove --feed parameter';
+        }
+
+        $group = $this->feedGroupProvider->getGroup($feedCode);
+        if (!$group) {
+            return 'Feed group does not exist';
+        }
+
+        if (!$this->feedGroupProvider->getEnabledStores($group)) {
+            return 'Tweakwise export is not enabled in any store of this feed group';
+        }
+
+        return null;
+    }
+
+    private function exportFeedGroup(
+        OutputInterface $output,
+        FeedGroup $group,
+        string $feedFile,
+        bool $validate,
+        ?string $type
+    ): string {
+        if (!$feedFile) {
+            $feedFile = $this->config->getDefaultFeedFile(null, $type);
+        }
+
+        $output->writeln(sprintf('<info>generating feed for group %s</info>', $group->code));
+        $this->export->generateToFile($feedFile, $validate, null, $type);
+        $output->writeln(sprintf('<info>feed file:  %s</info>', $feedFile));
+
+        return $feedFile;
     }
 
     /**

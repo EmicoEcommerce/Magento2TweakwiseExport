@@ -6,8 +6,10 @@ namespace Tweakwise\Test\Unit\Model;
 
 use Emico\CodeCept\Test\Unit;
 use Magento\Framework\App\RequestInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Mockery;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupProvider;
 use Tweakwise\Magento2TweakwiseExport\Model\RequestValidator;
 use Tweakwise\Test\Support\UnitTester;
 
@@ -31,7 +33,13 @@ class RequestValidatorTest extends Unit
         $request = Mockery::mock(RequestInterface::class);
         $request->shouldReceive('getParam')->with('key')->andReturn($requestKey);
 
-        $this->assertSame($expected, (new RequestValidator($config))->validateRequestKey($request));
+        $validator = new RequestValidator(
+            $config,
+            Mockery::mock(FeedGroupProvider::class),
+            Mockery::mock(StoreManagerInterface::class)
+        );
+
+        $this->assertSame($expected, $validator->validateRequestKey($request));
     }
 
     public static function requestKeyProvider(): array

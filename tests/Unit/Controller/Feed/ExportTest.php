@@ -14,6 +14,8 @@ use Mockery;
 use RuntimeException;
 use Tweakwise\Magento2TweakwiseExport\Controller\Feed\Export;
 use Tweakwise\Magento2TweakwiseExport\Model\Export as ExportModel;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupProvider;
 use Tweakwise\Magento2TweakwiseExport\Model\Logger;
 use Tweakwise\Magento2TweakwiseExport\Model\RequestValidator;
 use Tweakwise\Test\Support\UnitTester;
@@ -92,11 +94,22 @@ class ExportTest extends Unit
         $this->assertSame(0, $this->endedBufferCount);
     }
 
+    private function createRequestValidator(RequestInterface $request): RequestValidator
+    {
+        $requestValidator = Mockery::mock(RequestValidator::class);
+        $requestValidator->shouldReceive('validateRequestKey')->with($request)->andReturn(true);
+        $requestValidator->shouldReceive('validateStoreKey')->with($request)->andReturn(true);
+        $requestValidator->shouldReceive('validateType')->with($request)->andReturn(true);
+
+        return $requestValidator;
+    }
+
     private function createSubject()
     {
         $request = Mockery::mock(RequestInterface::class);
         $request->shouldReceive('getParam')->with('store')->andReturn(null);
         $request->shouldReceive('getParam')->with('type')->andReturn(null);
+        $request->shouldReceive('getParam')->with('feed')->andReturn(null);
 
         $context = Mockery::mock(Context::class);
         $context->shouldReceive('getRequest')->andReturn($request);
@@ -104,14 +117,9 @@ class ExportTest extends Unit
         $export = Mockery::mock(ExportModel::class);
         $logger = Mockery::mock(Logger::class);
 
-        $requestValidator = Mockery::mock(RequestValidator::class);
-        $requestValidator->shouldReceive('validateRequestKey')->with($request)->andReturn(true);
-        $requestValidator->shouldReceive('validateStoreKey')->with($request)->andReturn(true);
-        $requestValidator->shouldReceive('validateType')->with($request)->andReturn(true);
-
+        $requestValidator = $this->createRequestValidator($request);
         $responseFactory = Mockery::mock(ResponseFactory::class);
         $storeManager = Mockery::mock(StoreManagerInterface::class);
-        $driver = Mockery::mock(File::class);
 
         return new class (
             $context,
@@ -120,7 +128,9 @@ class ExportTest extends Unit
             $requestValidator,
             $responseFactory,
             $storeManager,
-            $driver,
+            Mockery::mock(File::class),
+            Mockery::mock(FeedGroupProvider::class),
+            new FeedGroupContext(),
             $this
         ) extends Export {
             public function clearOutputBuffersProxy(): void
@@ -181,9 +191,14 @@ class ExportTest extends Unit
                 ResponseFactory $responseFactory,
                 StoreManagerInterface $storeManager,
                 File $driver,
+                FeedGroupProvider $feedGroupProvider,
+                FeedGroupContext $feedGroupContext,
                 ExportTest $testCase
             ) {
-                parent::__construct($context, $export, $log, $requestValidator, $responseFactory, $storeManager, $driver);
+                parent::__construct(
+                    ...[$context, $export, $log, $requestValidator, $responseFactory],
+                    ...[$storeManager, $driver, $feedGroupProvider, $feedGroupContext]
+                );
                 $this->testCase = $testCase;
             }
         };

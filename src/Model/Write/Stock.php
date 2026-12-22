@@ -9,6 +9,7 @@
 
 namespace Tweakwise\Magento2TweakwiseExport\Model\Write;
 
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
 use Tweakwise\Magento2TweakwiseExport\Model\Helper;
 use Tweakwise\Magento2TweakwiseExport\Model\Logger;
@@ -72,7 +73,8 @@ class Stock implements WriterInterface
         StoreManager $storeManager,
         Helper $helper,
         Logger $log,
-        EavConfig $eavConfig
+        EavConfig $eavConfig,
+        private readonly FeedGroupContext $feedGroupContext,
     ) {
         $this->config = $config;
         $this->iterator = $iterator;
@@ -95,7 +97,7 @@ class Stock implements WriterInterface
         if ($store) {
             $stores[] = $store;
         } else {
-            $stores = $this->storeManager->getStores();
+            $stores = $this->feedGroupContext->filterStores($this->storeManager->getStores());
         }
 
         /** @var Store $store */

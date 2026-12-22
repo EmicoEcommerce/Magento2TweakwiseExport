@@ -9,6 +9,8 @@
 
 namespace Tweakwise\Magento2TweakwiseExport\Model\Write;
 
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupProvider;
 use DateTime;
 use Magento\Framework\App\State as AppState;
 use Magento\Framework\Filesystem\Driver\File;
@@ -65,7 +67,9 @@ class Writer
         AppState $appState,
         ComposerInformation $composerInformation,
         protected $writers,
-        private File $driver
+        private File $driver,
+        private readonly FeedGroupContext $feedGroupContext,
+        private readonly FeedGroupProvider $feedGroupProvider,
     ) {
         $this->storeManager = $storeManager;
         $this->appState = $appState;
@@ -216,7 +220,7 @@ class Writer
     protected function startDocument(?StoreInterface $store = null): void
     {
         if ($store === null) {
-            $store = $this->storeManager->getDefaultStoreView();
+            $store = $this->getShopStore();
         }
 
         $xml = $this->getXml();
@@ -226,6 +230,16 @@ class Writer
         $xml->writeElement('timestamp', $this->getNow()->format('Y-m-d\TH:i:s.uP'));
         $xml->writeElement('generatedby', $this->getModuleVersion());
         $this->flush();
+    }
+
+    private function getShopStore(): StoreInterface
+    {
+        $group = $this->feedGroupContext->getGroup();
+        $stores = $group ? $this->feedGroupProvider->getEnabledStores($group) : [];
+
+        $store = reset($stores);
+
+        return $store === false ? $this->storeManager->getDefaultStoreView() : $store;
     }
 
     /**

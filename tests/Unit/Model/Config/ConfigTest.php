@@ -13,6 +13,7 @@ use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\Store;
 use Mockery;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
 
 class ConfigTest extends Unit
 {
@@ -34,7 +35,8 @@ class ConfigTest extends Unit
             $scopeConfig,
             Mockery::mock(DirectoryList::class),
             Mockery::mock(DeploymentConfig::class),
-            Mockery::mock(File::class)
+            Mockery::mock(File::class),
+            new FeedGroupContext()
         );
 
         self::assertSame('manufacturer', $config->getBrandAttribute($store));
@@ -52,7 +54,8 @@ class ConfigTest extends Unit
             $scopeConfig,
             Mockery::mock(DirectoryList::class),
             Mockery::mock(DeploymentConfig::class),
-            Mockery::mock(File::class)
+            Mockery::mock(File::class),
+            new FeedGroupContext()
         );
 
         self::assertSame('small_image', $config->getImageAttribute(5));

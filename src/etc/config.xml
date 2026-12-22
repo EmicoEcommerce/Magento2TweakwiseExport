@@ -12,6 +12,7 @@
         <tweakwise>
             <export>
                 <enabled>0</enabled>
+                <feed_groups/>
                 <grouped_export_enabled>0</grouped_export_enabled>
                 <brand_attribute/>
                 <main_image_attribute/>

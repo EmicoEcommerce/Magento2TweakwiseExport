@@ -26,6 +26,7 @@ class Config
      */
     public const PATH_ENABLED = 'tweakwise/export/enabled';
     public const PATH_STORE_LEVEL_EXPORT_ENABLED = 'tweakwise/export/store_level_export_enabled';
+    public const PATH_FEED_GROUPS = 'tweakwise/export/feed_groups';
     public const PATH_REAL_TIME = 'tweakwise/export/real_time';
     public const PATH_VALIDATE = 'tweakwise/export/validate';
     public const PATH_ARCHIVE = 'tweakwise/export/archive';
@@ -83,7 +84,8 @@ class Config
         ScopeConfigInterface $config,
         DirectoryList $directoryList,
         DeploymentConfig $deployConfig,
-        private File $driver
+        private File $driver,
+        private readonly FeedGroupContext $feedGroupContext,
     ) {
         $this->config = $config;
         $this->directoryList = $directoryList;
@@ -140,6 +142,11 @@ class Config
      */
     public function getApiImportUrl($store = null, $type = null): string // @phpstan-ignore-line
     {
+        $group = $this->feedGroupContext->getGroup();
+        if ($store === null && $group) {
+            return $group->getApiImportUrl($type);
+        }
+
         if ($type === 'stock') {
             return (string) $this->config->getValue(
                 self::PATH_API_IMPORT_URL_STOCK,
@@ -248,7 +255,9 @@ class Config
             throw new RuntimeException(sprintf('Directory "%s" was not created', $dir));
         }
 
-        $storeCode = $store && $this->isStoreLevelExportEnabled() ? '-' . $store->getCode() : '';
+        $group = $this->feedGroupContext->getGroup();
+        $code = $store ? $store->getCode() : $group?->code;
+        $storeCode = $code !== null && $this->isStoreLevelExportEnabled() ? '-' . $code : '';
         $filename = sprintf(self::FEED_FILE_NAME, $storeCode);
         if (!empty($type)) {
             $filename = sprintf(self::FEED_FILE_NAME, ($storeCode . '_' . $type));

@@ -32,6 +32,17 @@ If 'Store Level Export' enabled single store feed  can be generated using the co
 php bin/magento tweakwise:export --store '<storecode>'
 ```
 
+## Feed groups
+With 'Store Level Export' enabled you can export several store views in one feed. Add a feed group under 'Feed groups' with a code (a-z, 0-9 and "-"), one or more store views and optionally the import API urls for the full, stock and price feed. A group without an import url does not trigger an import. A store view can only belong to one group; store views without a group keep their own feed.
+
+Group feeds are written to `var/feeds/tweakwise-<code>.xml` (`_stock` and `_price` for those types). The cron generates them, or use:
+```sh
+php bin/magento tweakwise:export --feed '<code>'
+```
+A store view that is in a group can no longer be exported on its own with `--store` or `/store/<storecode>`.
+
+Custom writers that call `StoreManager::getStores()` themselves should pass the result through `Model\FeedGroupContext::filterStores()`, otherwise a group feed includes all stores in their section.
+
 ## Debugging
 Debugging is done using the default debugging functionality of Magento / PHP. You can enable indentation of the feed by setting deploy mode to developer.
 ```sh
@@ -92,6 +103,7 @@ https://yoursite.com/tweakwise/feed/export/key/{{feed_key}}
 https://yoursite.com/tweakwise/feed/export/key/{{feed_key}}/type/stock //stock export
 https://yoursite.com/tweakwise/feed/export/key/{{feed_key}}/type/price //price export
 https://yoursite.com/tweakwise/feed/export/key/{{feed_key}}/store/storecode //store level export, only available if store level export is enabled
+https://yoursite.com/tweakwise/feed/export/key/{{feed_key}}/feed/code //feed group, only available if store level export is enabled
 
 ## Export Settings
 
@@ -99,6 +111,7 @@ All export settings can be found under Stores -> Configuration -> Catalog -> Twe
 
 - **Enabled**: If products of that store should be exported to Tweakwise. If disabled, navigation and search should also be disabled for that store.
 - **Store Level Export**: Enables generating separate feeds for each store. If enabled, feeds are generated per store.
+- **Feed groups**: Combines the selected store views in one feed per group. See [Feed groups](#feed-groups).
 - **Use groupcode for export**: Use groupcode for product export.
 - **Key**: Used to validate feed and cache flush requests. The feed will only be served if the request contains the correct key. If no key is configured, feed and cache flush requests are rejected (404).
 - **Allow cache flush**: Allows automated cache flush via a specific URL. Used for post-publish cache clearing.

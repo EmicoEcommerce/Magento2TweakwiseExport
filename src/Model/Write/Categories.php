@@ -9,6 +9,7 @@
 
 namespace Tweakwise\Magento2TweakwiseExport\Model\Write;
 
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
 use Magento\CatalogUrlRewrite\Model\CategoryUrlRewriteGenerator;
 use Magento\UrlRewrite\Model\UrlFinderInterface;
 use Magento\UrlRewrite\Service\V1\Data\UrlRewrite;
@@ -65,6 +66,7 @@ class Categories implements WriterInterface
         Helper $helper,
         Logger $log,
         private readonly UrlFinderInterface $urlFinder,
+        private readonly FeedGroupContext $feedGroupContext,
     ) {
         $this->iterator = $iterator;
         $this->storeManager = $storeManager;
@@ -89,7 +91,7 @@ class Categories implements WriterInterface
         if ($store) {
             $stores[] = $store;
         } else {
-            $stores = $this->storeManager->getStores();
+            $stores = $this->feedGroupContext->filterStores($this->storeManager->getStores());
         }
 
         /** @var Store $store */

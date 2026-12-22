@@ -9,6 +9,8 @@
 
 namespace Tweakwise\Magento2TweakwiseExport\Controller\Feed;
 
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupProvider;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
 use Magento\Framework\Filesystem\Driver\File;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
@@ -71,7 +73,9 @@ class Export implements ActionInterface
         RequestValidator $requestValidator,
         ResponseFactory $responseFactory,
         StoreManagerInterface $storeManager,
-        protected File $driver
+        protected File $driver,
+        private readonly FeedGroupProvider $feedGroupProvider,
+        private readonly FeedGroupContext $feedGroupContext,
     ) {
         $this->context = $context;
         // @phpstan-ignore-next-line
@@ -121,8 +125,19 @@ class Export implements ActionInterface
         $this->clearOutputBuffers();
         $this->sendXmlContentTypeHeader();
 
-        $this->renderFeedContent($store, $request->getParam('type'));
+        $this->renderRequestedFeed($store, $request->getParam('feed'), $request->getParam('type'));
         $this->terminate();
+    }
+
+    private function renderRequestedFeed(?StoreInterface $store, ?string $feedCode, ?string $type): void
+    {
+        $group = $feedCode === null ? null : $this->feedGroupProvider->getGroup($feedCode);
+        if ($group === null) {
+            $this->renderFeedContent($store, $type);
+            return;
+        }
+
+        $this->feedGroupContext->runWithGroup($group, fn () => $this->renderFeedContent(null, $type));
     }
 
     /**
