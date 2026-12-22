@@ -161,7 +161,7 @@ class ExportCommand extends Command
                 $feedFile = (string)$input->getOption('file');
 
                 $group = null;
-                if ($feedCode) {
+                if ($feedCode !== '') {
                     $error = $this->getFeedGroupError($feedCode, $storeCode);
                     if ($error !== null) {
                         $output->writeln(sprintf('<error>%s</error>', $error));

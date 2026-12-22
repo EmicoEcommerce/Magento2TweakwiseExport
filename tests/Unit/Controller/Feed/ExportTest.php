@@ -14,6 +14,7 @@ use Mockery;
 use RuntimeException;
 use Tweakwise\Magento2TweakwiseExport\Controller\Feed\Export;
 use Tweakwise\Magento2TweakwiseExport\Model\Export as ExportModel;
+use Tweakwise\Magento2TweakwiseExport\Model\FeedGroup;
 use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupContext;
 use Tweakwise\Magento2TweakwiseExport\Model\FeedGroupProvider;
 use Tweakwise\Magento2TweakwiseExport\Model\Logger;
@@ -29,6 +30,15 @@ class ExportTest extends Unit
     private int $endedBufferCount = 0;
 
     private bool $allowEndingOutputBuffers = true;
+
+    private FeedGroupContext $feedGroupContext;
+
+    private ?string $renderedGroupCode = null;
+
+    public function recordRenderedGroup(): void
+    {
+        $this->renderedGroupCode = $this->feedGroupContext->getGroup()?->code;
+    }
 
     public function getSimulatedOutputBufferLevel(): int
     {
@@ -94,6 +104,29 @@ class ExportTest extends Unit
         $this->assertSame(0, $this->endedBufferCount);
     }
 
+    public function testExecuteRendersRequestedFeedGroup(): void
+    {
+        $subject = $this->createSubject('sports');
+
+        try {
+            $subject->executeProxy();
+            $this->fail('Controller did not terminate execution.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('stop-controller', $e->getMessage());
+        }
+
+        $this->assertSame('sports', $this->renderedGroupCode);
+        $this->assertNull($this->feedGroupContext->getGroup());
+    }
+
+    private function createFeedGroupProvider(): FeedGroupProvider
+    {
+        $provider = Mockery::mock(FeedGroupProvider::class);
+        $provider->shouldReceive('getGroup')->with('sports')->andReturn(new FeedGroup('sports', [1]));
+
+        return $provider;
+    }
+
     private function createRequestValidator(RequestInterface $request): RequestValidator
     {
         $requestValidator = Mockery::mock(RequestValidator::class);
@@ -104,33 +137,38 @@ class ExportTest extends Unit
         return $requestValidator;
     }
 
-    private function createSubject()
+    private function createRequest(?string $feed): RequestInterface
     {
         $request = Mockery::mock(RequestInterface::class);
         $request->shouldReceive('getParam')->with('store')->andReturn(null);
         $request->shouldReceive('getParam')->with('type')->andReturn(null);
-        $request->shouldReceive('getParam')->with('feed')->andReturn(null);
+        $request->shouldReceive('getParam')->with('feed')->andReturn($feed);
+
+        return $request;
+    }
+
+    private function createSubject(?string $feed = null)
+    {
+        $this->feedGroupContext = new FeedGroupContext();
+        $request = $this->createRequest($feed);
 
         $context = Mockery::mock(Context::class);
         $context->shouldReceive('getRequest')->andReturn($request);
 
         $export = Mockery::mock(ExportModel::class);
-        $logger = Mockery::mock(Logger::class);
 
         $requestValidator = $this->createRequestValidator($request);
-        $responseFactory = Mockery::mock(ResponseFactory::class);
-        $storeManager = Mockery::mock(StoreManagerInterface::class);
 
         return new class (
             $context,
             $export,
-            $logger,
+            Mockery::mock(Logger::class),
             $requestValidator,
-            $responseFactory,
-            $storeManager,
+            Mockery::mock(ResponseFactory::class),
+            Mockery::mock(StoreManagerInterface::class),
             Mockery::mock(File::class),
-            Mockery::mock(FeedGroupProvider::class),
-            new FeedGroupContext(),
+            $this->createFeedGroupProvider(),
+            $this->feedGroupContext,
             $this
         ) extends Export {
             public function clearOutputBuffersProxy(): void
@@ -171,6 +209,7 @@ class ExportTest extends Unit
             protected function renderFeedContent($store, $type)
             {
                 unset($store, $type);
+                $this->testCase->recordRenderedGroup();
             }
 
             protected function terminate()

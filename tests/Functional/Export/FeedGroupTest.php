@@ -41,24 +41,15 @@ class FeedGroupTest extends AbstractExportTest
     {
         parent::_before();
 
-        $objectManager = $this->tester->getObjectManager();
-        $this->websites = new WebsiteGenerator($objectManager->get(ResourceConnection::class));
-        $this->websites->add(2);
-        $this->refreshStores();
-
         $this->tester->mockConfig(Config::PATH_STORE_LEVEL_EXPORT_ENABLED, '1');
-        $this->tester->mockConfig(Config::PATH_FEED_GROUPS, json_encode([
-            'row' => [
-                'code' => self::GROUP_CODE,
-                'store_ids' => [$this->storeId('default'), $this->storeId(self::GROUPED_STORE)],
-            ],
-        ]));
+        $this->mockGroup($this->storeId('default'));
     }
 
     // phpcs:disable PSR2.Methods.MethodDeclaration.Underscore
     public function _after(): void
     {
-        $feedFiles = array_map($this->feedFile(...), [self::GROUP_CODE, self::SINGLE_STORE]);
+        $codes = [self::GROUP_CODE, self::GROUP_CODE . '_stock', self::GROUP_CODE . '_price', self::SINGLE_STORE];
+        $feedFiles = array_map($this->feedFile(...), $codes);
         array_map('unlink', array_filter($feedFiles, 'is_file'));
 
         if (isset($this->websites)) {
@@ -73,6 +64,7 @@ class FeedGroupTest extends AbstractExportTest
 
     public function testCronWritesOneFeedPerGroupAndPerUngroupedStore(): void
     {
+        $this->createStores();
         $product = $this->tester->createFixture(new ProductFixture('feed-group-test-cron'));
 
         $this->tester->getObjectManager()->create(ExportCron::class)->generateFeed();
@@ -88,6 +80,27 @@ class FeedGroupTest extends AbstractExportTest
 
         $this->assertFileDoesNotExist($this->feedFile('default'));
         $this->assertFileDoesNotExist($this->feedFile(self::GROUPED_STORE));
+    }
+
+    /** @dataProvider externalTypeProvider */
+    public function testStockAndPriceFeedsContainOnlyGroupedStores(string $type): void
+    {
+        $this->createStores();
+        $product = $this->tester->createFixture(new ProductFixture('feed-group-test-' . $type));
+        $command = new CommandTester($this->tester->getObjectManager()->create(ExportCommand::class));
+
+        $command->execute(['--feed' => self::GROUP_CODE, '--type' => $type]);
+
+        $items = $this->itemIds(self::GROUP_CODE . '_' . $type);
+        $this->assertContains($this->feedId($product), $items);
+        $this->assertContains($this->feedId($product, self::GROUPED_STORE), $items);
+        $this->assertNotContains($this->feedId($product, self::SINGLE_STORE), $items);
+    }
+
+    /** @return string[][] */
+    public static function externalTypeProvider(): array
+    {
+        return ['stock' => ['stock'], 'price' => ['price']];
     }
 
     /**
@@ -110,6 +123,7 @@ class FeedGroupTest extends AbstractExportTest
             'unknown group' => [['--feed' => 'unknown'], -1, 'Feed group does not exist'],
             'group and store' => [['--feed' => 'sports', '--store' => 'default'], -1, 'not both'],
             'grouped store' => [['--store' => 'default'], -1, 'use --feed sports'],
+            'group code zero' => [['--feed' => '0'], -1, 'Feed group does not exist'],
         ];
     }
 
@@ -132,11 +146,22 @@ class FeedGroupTest extends AbstractExportTest
     {
         return [
             'group' => [['feed' => 'sports'], true],
-            'ungrouped store' => [['store' => self::SINGLE_STORE], true],
             'unknown group' => [['feed' => 'unknown'], false],
-            'group and store' => [['feed' => 'sports', 'store' => self::SINGLE_STORE], false],
+            'group and store' => [['feed' => 'sports', 'store' => 'default'], false],
             'grouped store' => [['store' => 'default'], false],
         ];
+    }
+
+    public function testRequestAllowsUngroupedStore(): void
+    {
+        $this->mockGroup('999999');
+        $request = Mockery::mock(RequestInterface::class);
+        $request->shouldReceive('getParam')->with('store')->andReturn('default');
+        $request->shouldReceive('getParam')->with('feed')->andReturn(null);
+
+        $validator = $this->tester->getObjectManager()->create(RequestValidator::class);
+
+        $this->assertTrue($validator->validateStoreKey($request));
     }
 
     /**
@@ -165,7 +190,6 @@ class FeedGroupTest extends AbstractExportTest
         ];
     }
 
-    /** @return string[] */
     public function testSavedStoreViewsAreSelectedInAdmin(): void
     {
         $objectManager = $this->tester->getObjectManager();
@@ -182,6 +206,7 @@ class FeedGroupTest extends AbstractExportTest
         $this->assertCount(2, (array) $rows['_row']->getData('option_extra_attrs'));
     }
 
+    /** @return string[] */
     private function itemIds(string $code): array
     {
         $this->assertFileExists($this->feedFile($code));
@@ -189,11 +214,27 @@ class FeedGroupTest extends AbstractExportTest
         $this->assertInstanceOf(SimpleXMLElement::class, $feed);
 
         $ids = [];
-        foreach ($feed->items->item as $item) {
+        foreach ($feed->xpath('//items/item') as $item) {
             $ids[] = (string)strtok((string)$item->id, '-');
         }
 
         return $ids;
+    }
+
+    private function createStores(): void
+    {
+        $resource = $this->tester->getObjectManager()->get(ResourceConnection::class);
+        $this->websites = new WebsiteGenerator($resource);
+        $this->websites->add(2);
+        $this->refreshStores();
+        $this->mockGroup($this->storeId('default'), $this->storeId(self::GROUPED_STORE));
+    }
+
+    private function mockGroup(string ...$storeIds): void
+    {
+        $this->tester->mockConfig(Config::PATH_FEED_GROUPS, json_encode([
+            'row' => ['code' => self::GROUP_CODE, 'store_ids' => $storeIds],
+        ]));
     }
 
     private function feedFile(string $code): string
