@@ -14,9 +14,11 @@ class FeedGroups extends AbstractFieldArray
 
     public function render(AbstractElement $element): string
     {
+        /** @var string $label */
+        $label = $this->escapeHtml($element->getLabel());
         $html = sprintf(
             '<td colspan="4"><p><strong>%s</strong></p>%s<p class="note"><span>%s</span></p></td>',
-            $this->escapeHtml($element->getLabel()),
+            $label,
             $this->_getElementHtml($element),
             $element->getComment()
         );
