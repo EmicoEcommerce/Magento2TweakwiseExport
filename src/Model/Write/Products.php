@@ -17,11 +17,13 @@ use Magento\Catalog\Model\Product;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Eav\Model\Entity\Attribute\AbstractAttribute;
 use Magento\Eav\Model\Entity\Attribute\Source\SourceInterface;
+use Magento\Framework\App\Area;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Profiler;
 use Magento\Framework\UrlInterface;
 use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\App\EmulationFactory;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManager;
@@ -73,6 +75,7 @@ class Products implements WriterInterface
      * @param Logger $log
      * @param EavConfig $eavConfig
      * @param ScopeConfigInterface $scopeConfig
+     * @param EmulationFactory $emulationFactory
      */
     public function __construct(
         Config $config,
@@ -81,7 +84,8 @@ class Products implements WriterInterface
         Helper $helper,
         Logger $log,
         EavConfig $eavConfig,
-        private readonly ScopeConfigInterface $scopeConfig
+        private readonly ScopeConfigInterface $scopeConfig,
+        private readonly EmulationFactory $emulationFactory
     ) {
         $this->config = $config;
         $this->iterator = $iterator;
@@ -135,6 +139,19 @@ class Products implements WriterInterface
      * @param int[] $entityIds
      */
     public function exportStore(Writer $writer, XMLWriter $xml, Store $store, array $entityIds = []): void
+    {
+        // Phrase-based option labels use the active frontend translations, not the attribute's store ID.
+        $emulation = $this->emulationFactory->create();
+        try {
+            $emulation->startEnvironmentEmulation($store->getId(), Area::AREA_FRONTEND, force: true);
+            $this->writeStoreProducts($writer, $xml, $store, $entityIds);
+        } finally {
+            $emulation->stopEnvironmentEmulation();
+        }
+    }
+
+    /** @param int[] $entityIds */
+    private function writeStoreProducts(Writer $writer, XMLWriter $xml, Store $store, array $entityIds): void
     {
         $this->iterator->setStore($store);
         // Purge iterator entity ids for each store

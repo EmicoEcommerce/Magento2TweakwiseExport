@@ -10,8 +10,13 @@ use Hipex\Magento2Psr7Bridge\Http\Connector;
 use Magento\Catalog\Model\Product\Action;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Locale\ResolverInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Tweakwise\Magento2TweakwiseExport\Model\Config;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Products\Iterator;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\Writer;
+use Tweakwise\Magento2TweakwiseExport\Model\Write\XMLWriter;
 use Tweakwise\Test\Support\Export\AbstractExportTest;
 use Tweakwise\Test\Support\Performance\WebsiteGenerator;
 
@@ -53,6 +58,33 @@ class MultiStoreTest extends AbstractExportTest
 
         $this->assertInFeed($items, $product);
         $this->assertInFeed($items, $product, self::OTHER_STORE);
+    }
+
+    public function testProductExportUsesStoreLocaleAndRestoresItOnFailure(): void
+    {
+        $objectManager = $this->tester->getObjectManager();
+        $resolver = $objectManager->get(ResolverInterface::class);
+        $initialLocale = $resolver->getLocale();
+        $storeLocale = $initialLocale === 'de_DE' ? 'nl_NL' : 'de_DE';
+        $this->tester->mockConfig('general/locale/code', $storeLocale, self::OTHER_STORE);
+        $store = $objectManager->get(StoreManagerInterface::class)->getStore(self::OTHER_STORE);
+
+        $iterator = $this->createMock(Iterator::class);
+        $iterator->expects($this->once())->method('getIterator')->willReturnCallback(
+            static function () use ($resolver, $storeLocale): never {
+                static::assertSame($storeLocale, $resolver->getLocale());
+                throw new \RuntimeException('Interrupted export');
+            }
+        );
+        $products = $objectManager->create(Products::class, ['iterator' => $iterator]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Interrupted export');
+        try {
+            $products->exportStore($this->createStub(Writer::class), new XMLWriter(), $store);
+        } finally {
+            static::assertSame($initialLocale, $resolver->getLocale());
+        }
     }
 
     public function testStoreWithExportDisabledIsLeftOut(): void
